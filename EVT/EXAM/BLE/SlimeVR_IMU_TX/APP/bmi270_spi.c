@@ -6,9 +6,11 @@
 #include "CH59x_common.h"
 #include "bmi270_spi.h"
 
-/* Official Bosch 8192-byte config image in APP/bmi270_config_file.c */
+/* Official Bosch 8192-byte config images in APP/bmi270_config_file.c & APP/bmi220_config_file.c */
 extern const uint8_t  bmi270_config_file[];
 extern const uint16_t bmi270_config_file_len;
+extern const uint8_t  bmi220_config_file[];
+extern const uint16_t bmi220_config_file_len;
 
 /* Verified PCB pin mapping (CH592F QFN28) */
 #define BMI_PIN_CS          GPIO_Pin_12     /* PA12 */
@@ -120,7 +122,7 @@ static void bmi_spi0_hw_init(void)
     SPI0_CLKCfg(30);
 }
 
-static int bmi_upload_config(void)
+static int bmi_upload_config(const uint8_t *cfg_buf, uint16_t cfg_len)
 {
     uint16_t offset = 0;
 
@@ -132,9 +134,9 @@ static int bmi_upload_config(void)
     bmi_write_reg(BMI270_REG_INIT_CTRL, 0x00);
 
     /* 3. Burst write 8192-byte official Bosch config image */
-    while(offset < bmi270_config_file_len)
+    while(offset < cfg_len)
     {
-        uint16_t chunk = bmi270_config_file_len - offset;
+        uint16_t chunk = cfg_len - offset;
         if(chunk > BMI270_CONFIG_CHUNK_SIZE)
         {
             chunk = BMI270_CONFIG_CHUNK_SIZE;
@@ -144,7 +146,7 @@ static int bmi_upload_config(void)
         uint16_t word_addr = offset >> 1;
         bmi_write_reg(BMI270_REG_INIT_ADDR_0, (uint8_t)(word_addr & 0x0F));
         bmi_write_reg(BMI270_REG_INIT_ADDR_1, (uint8_t)((word_addr >> 4) & 0xFF));
-        bmi_write_burst(BMI270_REG_INIT_DATA, &bmi270_config_file[offset], chunk);
+        bmi_write_burst(BMI270_REG_INIT_DATA, &cfg_buf[offset], chunk);
 
         offset += chunk;
     }
@@ -184,16 +186,17 @@ int bmi270_init(void)
     s_chip_id = bmi_read_reg(BMI270_REG_CHIP_ID);
     if(s_chip_id == BMI270_CHIP_ID_VAL)
     {
-        if(bmi_upload_config() != 0)
+        if(bmi_upload_config(bmi270_config_file, bmi270_config_file_len) != 0)
         {
             return -2;
         }
     }
     else if(s_chip_id == BMI270_CHIP_ID_ALT)
     {
-        /* BMI220 (0x26): skip BMI270 8KB smartwatch blob; configure raw ACC+GYR directly */
-        bmi_write_reg(BMI270_REG_PWR_CONF, 0x00);
-        DelayUs(500);
+        if(bmi_upload_config(bmi220_config_file, bmi220_config_file_len) != 0)
+        {
+            return -2;
+        }
     }
     else
     {

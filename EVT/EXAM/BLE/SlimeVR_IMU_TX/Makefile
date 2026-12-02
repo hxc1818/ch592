@@ -22,6 +22,7 @@ C_SRCS := \
 	APP/RF_PHY.c \
 	APP/bmi270_spi.c \
 	APP/bmi270_config_file.c \
+	APP/bmi220_config_file.c \
 	$(HAL_DIR)/MCU.c \
 	$(HAL_DIR)/RTC.c \
 	$(HAL_DIR)/SLEEP.c \
