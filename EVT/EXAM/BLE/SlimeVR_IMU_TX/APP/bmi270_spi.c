@@ -39,6 +39,7 @@ extern const uint16_t bmi270_config_file_len;
 #define BMI270_REG_CMD              0x7E
 
 #define BMI270_CHIP_ID_VAL          0x24
+#define BMI270_CHIP_ID_ALT          0x26    /* Alternate BMI270/BMI260 silicon revision */
 #define BMI270_CMD_SOFTRESET        0xB6
 #define BMI270_CONFIG_CHUNK_SIZE    32      /* Must be even and <= 256 */
 
@@ -181,7 +182,7 @@ int bmi270_init(void)
     DelayUs(200);
 
     s_chip_id = bmi_read_reg(BMI270_REG_CHIP_ID);
-    if(s_chip_id != BMI270_CHIP_ID_VAL)
+    if(s_chip_id != BMI270_CHIP_ID_VAL && s_chip_id != BMI270_CHIP_ID_ALT)
     {
         return -1;
     }
