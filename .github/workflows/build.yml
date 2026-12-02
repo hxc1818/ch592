@@ -1,0 +1,40 @@
+name: Build SlimeVR CH592F Firmware
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-imu-tx:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install xPack RISC-V Embedded GCC
+        run: |
+          XPACK_VER="14.2.0-2"
+          FILENAME="xpack-riscv-none-elf-gcc-${XPACK_VER}-linux-x64.tar.gz"
+          URL="https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v${XPACK_VER}/${FILENAME}"
+          curl -fsSL -o /tmp/riscv-gcc.tar.gz "$URL"
+          sudo mkdir -p /opt/riscv
+          sudo tar -xzf /tmp/riscv-gcc.tar.gz -C /opt/riscv --strip-components=1
+          echo "/opt/riscv/bin" >> "$GITHUB_PATH"
+
+      - name: Verify toolchain
+        run: riscv-none-elf-gcc --version
+
+      - name: Build SlimeVR_IMU_TX
+        run: make -C EVT/EXAM/BLE/SlimeVR_IMU_TX -j$(nproc)
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlimeVR_IMU_TX-firmware
+          path: |
+            EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.hex
+            EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.bin
+            EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.elf
+            EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.map
