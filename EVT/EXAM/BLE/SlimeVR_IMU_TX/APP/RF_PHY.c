@@ -26,6 +26,7 @@ static uint16_t           s_vbat_mv = 0;
 static uint16_t           s_pkt_seq = 0;
 static uint16_t           s_vbat_div_cnt = 0;
 static uint32_t           s_fallback_cnt = 0;
+static uint32_t           s_tracker_uid = 0;
 
 /* 4-byte aligned TX buffer for RF DMA */
 __attribute__((aligned(4))) static imu_rf_pkt_t s_tx_pkt;
@@ -130,6 +131,15 @@ void RF_Init(void)
     rfConfig_t rf_cfg;
     int        imu_ret;
 
+    /* Derive unique 32-bit tracker ID from factory 6-byte chip MAC */
+    uint8_t mac[6] = {0};
+    GetMACAddress(mac);
+    s_tracker_uid = ((uint32_t)mac[0]) |
+                    ((uint32_t)mac[1] << 8) |
+                    ((uint32_t)mac[2] << 16) |
+                    ((uint32_t)mac[3] << 24);
+    s_tracker_uid ^= ((uint32_t)mac[4] << 8) | ((uint32_t)mac[5] << 16);
+
     /* Status LED2 (PB4) */
     GPIOB_ResetBits(STATUS_LED_PIN);
     GPIOB_ModeCfg(STATUS_LED_PIN, GPIO_ModeOut_PP_5mA);
@@ -225,19 +235,27 @@ void RF_ImuTxPoll(void)
         GPIOB_InverseBits(STATUS_LED_PIN);
     }
 
-    s_tx_pkt.magic    = IMU_PKT_MAGIC;
-    s_tx_pkt.node_id  = IMU_NODE_ID;
-    s_tx_pkt.seq      = s_pkt_seq++;
-    s_tx_pkt.ax       = raw.ax;
-    s_tx_pkt.ay       = raw.ay;
-    s_tx_pkt.az       = raw.az;
-    s_tx_pkt.gx       = raw.gx;
-    s_tx_pkt.gy       = raw.gy;
-    s_tx_pkt.gz       = raw.gz;
-    s_tx_pkt.vbat_mv  = s_vbat_mv;
-    s_tx_pkt.status   = (s_imu_ok ? IMU_STATUS_IMU_OK : 0) |
-                        (drdy     ? IMU_STATUS_DRDY_SYNC : 0);
-    s_tx_pkt.reserved = 0;
+    s_tx_pkt.magic       = IMU_PKT_MAGIC;
+    s_tx_pkt.flags       = 0;
+    s_tx_pkt.seq         = s_pkt_seq++;
+    s_tx_pkt.tracker_uid = s_tracker_uid;
+    s_tx_pkt.ax          = raw.ax;
+    s_tx_pkt.ay          = raw.ay;
+    s_tx_pkt.az          = raw.az;
+    s_tx_pkt.gx          = raw.gx;
+    s_tx_pkt.gy          = raw.gy;
+    s_tx_pkt.gz          = raw.gz;
+    s_tx_pkt.vbat_mv     = s_vbat_mv;
+    s_tx_pkt.status      = (s_imu_ok ? IMU_STATUS_IMU_OK : 0) |
+                           (drdy     ? IMU_STATUS_DRDY_SYNC : 0);
+    s_tx_pkt.reserved    = 0;
+
+    /* Micro-jitter (0..63 us) seeded by UID + seq to prevent phase-locked collisions */
+    uint32_t jitter_us = ((s_tracker_uid ^ ((uint32_t)s_tx_pkt.seq * 2654435761UL)) >> 24) & 0x3Fu;
+    if(jitter_us > 0)
+    {
+        DelayUs(jitter_us);
+    }
 
     s_tx_done = FALSE;
     if(RF_Tx((uint8_t *)&s_tx_pkt, sizeof(imu_rf_pkt_t), IMU_RF_PKT_TYPE, 0xFF) == 0)

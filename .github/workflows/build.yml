@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-imu-tx:
+  build-firmware:
     runs-on: ubuntu-latest
 
     steps:
@@ -29,7 +29,10 @@ jobs:
       - name: Build SlimeVR_IMU_TX
         run: make -C EVT/EXAM/BLE/SlimeVR_IMU_TX -j$(nproc)
 
-      - name: Upload firmware artifacts
+      - name: Build SlimeVR_IMU_RX
+        run: make -C EVT/EXAM/BLE/SlimeVR_IMU_RX -j$(nproc)
+
+      - name: Upload TX firmware artifact
         uses: actions/upload-artifact@v4
         with:
           name: SlimeVR_IMU_TX-firmware
@@ -38,3 +41,13 @@ jobs:
             EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.bin
             EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.elf
             EVT/EXAM/BLE/SlimeVR_IMU_TX/obj/SlimeVR_IMU_TX.map
+
+      - name: Upload RX firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlimeVR_IMU_RX-firmware
+          path: |
+            EVT/EXAM/BLE/SlimeVR_IMU_RX/obj/SlimeVR_IMU_RX.hex
+            EVT/EXAM/BLE/SlimeVR_IMU_RX/obj/SlimeVR_IMU_RX.bin
+            EVT/EXAM/BLE/SlimeVR_IMU_RX/obj/SlimeVR_IMU_RX.elf
+            EVT/EXAM/BLE/SlimeVR_IMU_RX/obj/SlimeVR_IMU_RX.map
