@@ -418,7 +418,7 @@ static void usb_dev_trans_process(void)
     }
 }
 
-__attribute__((interrupt("WCH-Interrupt-fast")))
+__attribute__((interrupt("machine")))
 __attribute__((section(".highcode")))
 void USB_IRQHandler(void)
 {

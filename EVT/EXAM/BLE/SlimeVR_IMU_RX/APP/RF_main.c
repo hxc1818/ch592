@@ -18,10 +18,19 @@ __HIGH_CODE
 __attribute__((noinline))
 void Main_Circulation(void)
 {
+    uint32_t led_cnt = 0;
+
     while(1)
     {
         TMOS_SystemProcess();
         RF_ImuRxPoll();
+
+        led_cnt++;
+        if(led_cnt >= 250000UL)
+        {
+            led_cnt = 0;
+            GPIOA_InverseBits(GPIO_Pin_8);
+        }
     }
 }
 
@@ -31,6 +40,10 @@ int main(void)
     PWR_DCDCCfg(ENABLE);
 #endif
     SetSysClock(CLK_SOURCE_PLL_60MHz);
+
+    /* PA8 LED test (active-low on most CH592 dev boards; blinks in main loop) */
+    GPIOA_ResetBits(GPIO_Pin_8);
+    GPIOA_ModeCfg(GPIO_Pin_8, GPIO_ModeOut_PP_5mA);
 
 #ifdef DEBUG
     GPIOA_SetBits(bTXD1);
