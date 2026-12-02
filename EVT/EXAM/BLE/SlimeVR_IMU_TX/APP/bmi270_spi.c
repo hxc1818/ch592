@@ -182,14 +182,22 @@ int bmi270_init(void)
     DelayUs(200);
 
     s_chip_id = bmi_read_reg(BMI270_REG_CHIP_ID);
-    if(s_chip_id != BMI270_CHIP_ID_VAL && s_chip_id != BMI270_CHIP_ID_ALT)
+    if(s_chip_id == BMI270_CHIP_ID_VAL)
+    {
+        if(bmi_upload_config() != 0)
+        {
+            return -2;
+        }
+    }
+    else if(s_chip_id == BMI270_CHIP_ID_ALT)
+    {
+        /* BMI220 (0x26): skip BMI270 8KB smartwatch blob; configure raw ACC+GYR directly */
+        bmi_write_reg(BMI270_REG_PWR_CONF, 0x00);
+        DelayUs(500);
+    }
+    else
     {
         return -1;
-    }
-
-    if(bmi_upload_config() != 0)
-    {
-        return -2;
     }
 
     /* Enable ACC + GYR + TEMP, disable AUX */
