@@ -162,9 +162,10 @@ void RF_ImuRxPoll(void)
         char line[128];
         s_text_pending = 0;
         int n = snprintf(line, sizeof(line),
-                         "UID=%08lX seq=%u acc=[%d,%d,%d] gyr=[%d,%d,%d] vbat=%umV rssi=%d\r\n",
+                         "UID=%08lX seq=%u q=[%d,%d,%d,%d] acc=[%d,%d,%d] gyr=[%d,%d,%d] vbat=%umV rssi=%d\r\n",
                          (unsigned long)s_text_pkt.tracker_uid,
                          s_text_pkt.seq,
+                         s_text_pkt.qw, s_text_pkt.qx, s_text_pkt.qy, s_text_pkt.qz,
                          s_text_pkt.ax, s_text_pkt.ay, s_text_pkt.az,
                          s_text_pkt.gx, s_text_pkt.gy, s_text_pkt.gz,
                          s_text_pkt.vbat_mv,

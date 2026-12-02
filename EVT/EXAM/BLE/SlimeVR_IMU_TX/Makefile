@@ -20,6 +20,7 @@ LD_FILE  := $(SRC_DIR)/Ld/Link.ld
 C_SRCS := \
 	APP/RF_main.c \
 	APP/RF_PHY.c \
+	APP/madgwick_ahrs.c \
 	APP/bmi270_spi.c \
 	APP/bmi270_config_file.c \
 	APP/bmi220_config_file.c \

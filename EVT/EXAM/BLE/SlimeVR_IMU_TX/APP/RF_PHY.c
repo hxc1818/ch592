@@ -13,10 +13,13 @@
 #include "RF_PHY.h"
 #include "bmi270_spi.h"
 #include "imu_rf_protocol.h"
+#include "madgwick_ahrs.h"
 
-/* Status LED2 on PB4 (active high; harmless if LED2 is not populated) */
+/* Status LED2 on PB4 (active high), optional recalibrate button SW2 on PB22 */
 #define STATUS_LED_PIN          GPIO_Pin_4
+#define CAL_BTN_PIN             GPIO_Pin_22
 #define VBAT_SAMPLE_INTERVAL    800u    /* Sample VBAT & toggle LED every ~0.5s */
+#define SYSTICK_INV_FREQ        (1.0f / (float)FREQ_SYS)
 
 static uint8_t            s_task_id = 0;
 static volatile uint8_t   s_tx_done = 0;
@@ -28,6 +31,9 @@ static uint16_t           s_pkt_seq = 0;
 static uint16_t           s_vbat_div_cnt = 0;
 static uint32_t           s_fallback_cnt = 0;
 static uint32_t           s_tracker_uid = 0;
+static uint32_t           s_last_systick = 0;
+static uint8_t            s_has_systick = 0;
+static madgwick_state_t   s_ahrs;
 
 /* 4-byte aligned TX buffer for RF DMA */
 __attribute__((aligned(4))) static imu_rf_pkt_t s_tx_pkt;
@@ -141,9 +147,12 @@ void RF_Init(void)
                     ((uint32_t)mac[3] << 24);
     s_tracker_uid ^= ((uint32_t)mac[4] << 8) | ((uint32_t)mac[5] << 16);
 
-    /* Status LED2 (PB4) */
+    /* Status LED2 (PB4) & SW2 recalibrate input (PB22) */
     GPIOB_ResetBits(STATUS_LED_PIN);
     GPIOB_ModeCfg(STATUS_LED_PIN, GPIO_ModeOut_PP_5mA);
+    GPIOB_ModeCfg(CAL_BTN_PIN, GPIO_ModeIN_PU);
+
+    madgwick_init(&s_ahrs);
 
     /* Battery voltage ADC on PA4 (AIN0) */
     GPIOA_ModeCfg(GPIO_Pin_4, GPIO_ModeIN_Floating);
@@ -215,9 +224,37 @@ void RF_ImuTxPoll(void)
     }
 
     bmi270_raw_t raw;
+    int16_t qw_q15 = 32767, qx_q15 = 0, qy_q15 = 0, qz_q15 = 0;
+
     if(s_imu_ok)
     {
+        uint32_t now_ticks = SYS_GetSysTickCnt();
+        float dt = 1.0f / 1600.0f;
+        if(s_has_systick)
+        {
+            uint32_t delta = now_ticks - s_last_systick;
+            float meas = (float)delta * SYSTICK_INV_FREQ;
+            if(meas > 0.0001f && meas < 0.05f)
+            {
+                dt = meas;
+            }
+        }
+        s_last_systick = now_ticks;
+        s_has_systick = 1;
+
         bmi270_read_raw(&raw);
+
+        /* Hold SW2 (PB22) low during operation to re-zero gyro bias */
+        if(GPIOB_ReadPortPin(CAL_BTN_PIN) == 0)
+        {
+            madgwick_recalibrate(&s_ahrs);
+        }
+
+        madgwick_update_raw(&s_ahrs,
+                            raw.ax, raw.ay, raw.az,
+                            raw.gx, raw.gy, raw.gz,
+                            dt);
+        madgwick_get_q15(&s_ahrs, &qw_q15, &qx_q15, &qy_q15, &qz_q15);
     }
     else
     {
@@ -248,9 +285,14 @@ void RF_ImuTxPoll(void)
     s_tx_pkt.gx          = raw.gx;
     s_tx_pkt.gy          = raw.gy;
     s_tx_pkt.gz          = raw.gz;
+    s_tx_pkt.qw          = qw_q15;
+    s_tx_pkt.qx          = qx_q15;
+    s_tx_pkt.qy          = qy_q15;
+    s_tx_pkt.qz          = qz_q15;
     s_tx_pkt.vbat_mv     = s_vbat_mv;
-    s_tx_pkt.status      = (s_imu_ok ? IMU_STATUS_IMU_OK : 0) |
-                           (drdy     ? IMU_STATUS_DRDY_SYNC : 0);
+    s_tx_pkt.status      = (s_imu_ok         ? IMU_STATUS_IMU_OK    : 0) |
+                           (drdy             ? IMU_STATUS_DRDY_SYNC : 0) |
+                           (s_ahrs.calibrated ? IMU_STATUS_QUAT_OK  : 0);
     s_tx_pkt.reserved    = 0;
 
     /* Micro-jitter (0..63 us) seeded by UID + seq to prevent phase-locked collisions */
