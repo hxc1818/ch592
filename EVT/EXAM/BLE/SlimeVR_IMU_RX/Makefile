@@ -35,7 +35,8 @@ C_SRCS := \
 	$(STD_DIR)/CH59x_usbdev.c
 
 ASM_SRCS := \
-	$(SRC_DIR)/Startup/startup_CH592.S
+	$(SRC_DIR)/Startup/startup_CH592.S \
+	$(LIB_DIR)/ble_task_scheduler.S
 
 INCLUDES := \
 	-IAPP/include \
@@ -47,6 +48,7 @@ INCLUDES := \
 	-I$(SRC_DIR)/Ld
 
 DEFS := \
+	-DINT_SOFT \
 	-DDEBUG=1 \
 	-DCLK_OSC32K=2
 
@@ -74,7 +76,7 @@ OBJS := \
 	$(patsubst %.c,$(BUILD_DIR)/%.o,$(notdir $(C_SRCS))) \
 	$(patsubst %.S,$(BUILD_DIR)/%.o,$(notdir $(ASM_SRCS)))
 
-VPATH := APP:$(HAL_DIR):$(SRC_DIR)/RVMSIS:$(STD_DIR):$(SRC_DIR)/Startup
+VPATH := APP:$(HAL_DIR):$(LIB_DIR):$(SRC_DIR)/RVMSIS:$(STD_DIR):$(SRC_DIR)/Startup
 
 .PHONY: all clean
 

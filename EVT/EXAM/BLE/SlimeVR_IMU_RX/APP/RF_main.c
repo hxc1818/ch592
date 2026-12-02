@@ -53,11 +53,11 @@ int main(void)
     PRINT("SlimeVR CH592F IMU RX (USB CDC) start.\n");
     PRINT("BLE LIB: %s\n", VER_LIB);
 
+    usb_cdc_init();
     CH59x_BLEInit();
     HAL_Init();
     RF_RoleInit();
     RF_Init();
-    usb_cdc_init();
 
     Main_Circulation();
 }
