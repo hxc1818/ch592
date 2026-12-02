@@ -62,12 +62,22 @@ static void bmi_write_reg(uint8_t reg, uint8_t val)
 
 static void bmi_write_burst(uint8_t reg, const uint8_t *buf, uint16_t len)
 {
+    uint8_t tx[1 + BMI270_CONFIG_CHUNK_SIZE];
+    if(len > BMI270_CONFIG_CHUNK_SIZE)
+    {
+        len = BMI270_CONFIG_CHUNK_SIZE;
+    }
+    tx[0] = reg & 0x7F;
+    for(uint16_t i = 0; i < len; i++)
+    {
+        tx[1 + i] = buf[i];
+    }
+
     BMI_CS_LOW();
-    SPI0_MasterSendByte(reg & 0x7F);
-    SPI0_MasterTrans((uint8_t *)buf, len);
+    SPI0_MasterTrans(tx, (uint16_t)(len + 1));
     spi0_wait_idle();
     BMI_CS_HIGH();
-    DelayUs(2);
+    DelayUs(5);
 }
 
 static uint8_t bmi_read_reg(uint8_t reg)
@@ -105,8 +115,8 @@ static void bmi_spi0_hw_init(void)
 
     SPI0_MasterDefInit();
     SPI0_DataMode(Mode0_HighBitINFront);
-    /* 60MHz / 6 = 10MHz (BMI270 max SPI clock = 10MHz) */
-    SPI0_CLKCfg(6);
+    /* Start at safe 2MHz (60MHz / 30) during init & 8KB config upload */
+    SPI0_CLKCfg(30);
 }
 
 static int bmi_upload_config(void)
@@ -201,6 +211,9 @@ int bmi270_init(void)
 
     /* Keep advanced power save off for minimum latency */
     bmi_write_reg(BMI270_REG_PWR_CONF, 0x02); /* fifo_self_wake_up=1, adv_power_save=0 */
+
+    /* Switch SPI0 to 10MHz (60MHz / 6) for high-speed 1600Hz burst reads */
+    SPI0_CLKCfg(6);
 
     DelayMs(2);
     return 0;

@@ -21,6 +21,7 @@
 static uint8_t            s_task_id = 0;
 static volatile uint8_t   s_tx_done = 0;
 static uint8_t            s_imu_ok = 0;
+static int8_t             s_imu_init_ret = 0;
 static int16_t            s_adc_rough_calib = 0;
 static uint16_t           s_vbat_mv = 0;
 static uint16_t           s_pkt_seq = 0;
@@ -150,8 +151,9 @@ void RF_Init(void)
     s_adc_rough_calib = ADC_DataCalib_Rough();
     s_vbat_mv = vbat_adc_sample_mv();
 
-    /* Initialize BMI270 over 10MHz SPI0 */
+    /* Initialize BMI270 over SPI0 */
     imu_ret = bmi270_init();
+    s_imu_init_ret = (int8_t)imu_ret;
     s_imu_ok = (imu_ret == 0) ? 1 : 0;
     PRINT("BMI270 init=%d chip_id=0x%02X status=0x%02X vbat=%umV\n",
           imu_ret, bmi270_get_chip_id(), bmi270_get_internal_status(), s_vbat_mv);
@@ -219,9 +221,10 @@ void RF_ImuTxPoll(void)
     }
     else
     {
-        raw.ax = 0;
-        raw.ay = 0;
-        raw.az = 0;
+        /* Pack diagnostics into acc fields so COM10 shows exact failure reason */
+        raw.ax = (int16_t)s_imu_init_ret;
+        raw.ay = (int16_t)bmi270_get_chip_id();
+        raw.az = (int16_t)bmi270_get_internal_status();
         raw.gx = 0;
         raw.gy = 0;
         raw.gz = 0;
